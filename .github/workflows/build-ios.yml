@@ -6,6 +6,16 @@ on:
     tags: ["v*"]
   pull_request:
   workflow_dispatch:
+    inputs:
+      macos_runner:
+        description: "macOS runner label"
+        required: false
+        default: "macos-15-intel"
+        type: choice
+        options:
+          - macos-15-intel
+          - macos-15
+          - macos-26
 
 jobs:
   test-go:
@@ -17,6 +27,7 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: "1.20.14"
+          cache-dependency-path: gostcore/go.sum
 
       - name: Vet and test gostcore
         working-directory: gostcore
@@ -26,14 +37,14 @@ jobs:
 
   build-ios:
     name: Build Gostcore.xcframework & iOS IPAs
-    needs: test-go
-    runs-on: macos-15
+    runs-on: ${{ inputs.macos_runner || 'macos-15-intel' }}
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-go@v5
         with:
           go-version: "1.20.14"
+          cache-dependency-path: gostcore/go.sum
 
       - name: Print Xcode & toolchain versions
         run: |
