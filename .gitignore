@@ -1,0 +1,18 @@
+# Generated Xcode project & build artifacts
+ios/GostIOS.xcodeproj/
+ios/GostIOSPersonal.xcodeproj/
+ios/Frameworks/Gostcore.xcframework/
+ios/build/
+*.ipa
+*.xcarchive
+*.dSYM.zip
+
+# Go build outputs
+gostcore/gostcore
+*.test
+*.out
+
+# macOS / Xcode
+.DS_Store
+xcuserdata/
+DerivedData/

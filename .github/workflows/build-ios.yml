@@ -1,0 +1,129 @@
+name: Build iOS App
+
+on:
+  push:
+    branches: [main, master]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test-go:
+    name: Test gostcore (Linux)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.20.14"
+
+      - name: Vet and test gostcore
+        working-directory: gostcore
+        run: |
+          go vet ./...
+          go test -v -race ./...
+
+  build-ios:
+    name: Build Gostcore.xcframework & iOS IPAs
+    needs: test-go
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.20.14"
+
+      - name: Print Xcode & toolchain versions
+        run: |
+          sw_vers
+          xcodebuild -version
+          swift --version
+          go version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Build Gostcore.xcframework
+        working-directory: gostcore
+        run: |
+          chmod +x ./build_xcframework.sh
+          ./build_xcframework.sh ../ios/Frameworks/Gostcore.xcframework
+
+      - name: Generate Personal (Free Apple ID / Sideloadly) Xcode project
+        working-directory: ios
+        run: xcodegen generate --spec project-personal.yml
+
+      - name: Build Personal IPA (no VPN entitlements — free Apple ID compatible)
+        working-directory: ios
+        run: |
+          xcodebuild \
+            -project GostIOSPersonal.xcodeproj \
+            -scheme GostApp \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -archivePath build/GostIOSPersonal.xcarchive \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            archive
+          mkdir -p build/personal/Payload
+          cp -r build/GostIOSPersonal.xcarchive/Products/Applications/GostIOSPersonal.app build/personal/Payload/
+          cd build/personal && zip -r ../GostIOS-Personal-unsigned.ipa Payload
+
+      - name: Generate Full (VPN + Local) Xcode project
+        working-directory: ios
+        run: xcodegen generate --spec project.yml
+
+      - name: Build Full App for iOS Simulator (compile check)
+        working-directory: ios
+        run: |
+          xcodebuild \
+            -project GostIOS.xcodeproj \
+            -scheme GostApp \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Build Full VPN IPA (paid Apple Developer account)
+        working-directory: ios
+        run: |
+          xcodebuild \
+            -project GostIOS.xcodeproj \
+            -scheme GostApp \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -archivePath build/GostIOS.xcarchive \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            archive
+          mkdir -p build/vpn/Payload
+          cp -r build/GostIOS.xcarchive/Products/Applications/GostIOS.app build/vpn/Payload/
+          cd build/vpn && zip -r ../GostIOS-VPN-unsigned.ipa Payload
+
+      - name: Upload Personal Unsigned IPA (iPhone sideload / free Apple ID)
+        uses: actions/upload-artifact@v4
+        with:
+          name: GostIOS-Personal-unsigned-ipa
+          path: ios/build/GostIOS-Personal-unsigned.ipa
+          if-no-files-found: error
+
+      - name: Upload Full VPN Unsigned IPA (paid Apple Developer)
+        uses: actions/upload-artifact@v4
+        with:
+          name: GostIOS-VPN-unsigned-ipa
+          path: ios/build/GostIOS-VPN-unsigned.ipa
+          if-no-files-found: error
+
+      - name: Upload Gostcore.xcframework
+        uses: actions/upload-artifact@v4
+        with:
+          name: Gostcore-xcframework
+          path: ios/Frameworks/Gostcore.xcframework
+          if-no-files-found: error
