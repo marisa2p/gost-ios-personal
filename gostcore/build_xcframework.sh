@@ -26,7 +26,9 @@ if ! command -v gomobile >/dev/null 2>&1; then
 fi
 
 export PATH="$(go env GOPATH)/bin:$PATH"
-gomobile init
+# Skip `gomobile init`: it runs `go install golang.org/x/mobile/cmd/gobind@latest`,
+# which fails on Go 1.20 because newer x/mobile requires a newer Go version.
+# `gomobile bind` uses the pinned `gobind` already on PATH.
 
 # Xcode 15+ uses the new linker by default, which can fail on binaries produced by Go 1.20.
 # Opt into -ld_classic automatically when supported by clang.

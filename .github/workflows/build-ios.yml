@@ -54,7 +54,7 @@ jobs:
           go version
 
       - name: Install XcodeGen
-        run: brew install xcodegen
+        run: HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen
 
       - name: Build Gostcore.xcframework
         working-directory: gostcore
